@@ -90,6 +90,21 @@ class TrialJudge:
     def judge(self, report: TrialReport) -> TrialDecision:  # pragma: no cover
         raise NotImplementedError
 
+    def register_trial(self, trial: Trial) -> None:
+        """Announce a trial before any training. Judges supporting
+        resumable experiments override this to validate the trial identity."""
+        return None
+
+    def get_latest_judged_rung(self, trial: Trial) -> int:
+        """Highest rung with a committed decision, -1 when nothing committed.
+        Judges supporting resumable experiments override this."""
+        return -1
+
+    def get_last_report(self, trial: Trial):
+        """The last persisted report for ``trial`` on a resumed experiment,
+        None otherwise. Judges supporting resume override this."""
+        return None
+
 
 class RemoteTrialJudge(TrialJudge):
     def __init__(self, entrypoint: Callable[[str, Dict[str, Any]], Any]):
@@ -110,6 +125,15 @@ class RemoteTrialJudge(TrialJudge):
 
     def get_budget(self, trial: Trial, rung: int) -> float:
         return self._entrypoint("get_budget", dict(trial=trial, rung=rung))
+
+    def register_trial(self, trial: Trial) -> None:
+        return self._entrypoint("register_trial", dict(trial=trial))
+
+    def get_latest_judged_rung(self, trial: Trial) -> int:
+        return self._entrypoint("get_latest_judged_rung", dict(trial=trial))
+
+    def get_last_report(self, trial: Trial):
+        return self._entrypoint("get_last_report", dict(trial=trial))
 
 
 class NoOpTrailJudge(TrialJudge):
@@ -135,6 +159,12 @@ class TrialCallback:
             return self._judge.judge(kwargs["report"])
         if name == "get_budget":
             return self._judge.get_budget(kwargs["trial"], kwargs["rung"])
+        if name == "register_trial":
+            return self._judge.register_trial(kwargs["trial"])
+        if name == "get_latest_judged_rung":
+            return self._judge.get_latest_judged_rung(kwargs["trial"])
+        if name == "get_last_report":
+            return self._judge.get_last_report(kwargs["trial"])
         raise NotImplementedError  # pragma: no cover
 
 

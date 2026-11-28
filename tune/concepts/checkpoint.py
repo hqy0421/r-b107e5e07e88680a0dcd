@@ -1,5 +1,5 @@
 import json
-from typing import Any, List
+from typing import Any, List, Optional
 from uuid import uuid4
 
 from fsspec.implementations.dirfs import DirFileSystem
@@ -33,6 +33,19 @@ class Checkpoint:
         return len(self._iterations)
 
     @property
+    def latest_rung(self) -> int:
+        """The rung stored in the latest marked checkpoint, -1 if no
+        checkpoint exists or none of them carries a ``__RUNG__`` marker"""
+        for name in reversed(self._iterations):
+            folder = DirFileSystem(path=name, fs=self._fs)
+            try:
+                with folder.open("__RUNG__", "r") as f:
+                    return int(f.read())
+            except Exception:
+                continue
+        return -1
+
+    @property
     def latest(self) -> DirFileSystem:
         """latest checkpoint folder
 
@@ -40,6 +53,23 @@ class Checkpoint:
         """
         assert_or_throw(len(self) > 0, "checkpoint history is empty")
         return DirFileSystem(path=self._iterations[-1], fs=self._fs)
+
+    def get_by_rung(self, rung: int) -> Optional[DirFileSystem]:
+        """Get the checkpoint folder created for ``rung``.
+
+        Checkpoints without a ``__RUNG__`` marker are ignored. Returns
+        None when no checkpoint was persisted for that rung.
+        """
+        for name in reversed(self._iterations):
+            folder = DirFileSystem(path=name, fs=self._fs)
+            try:
+                with folder.open("__RUNG__", "r") as f:
+                    saved_rung = int(f.read())
+            except Exception:
+                continue
+            if saved_rung == rung:
+                return folder
+        return None
 
     def create(self) -> "NewCheckpoint":
         """Create a new checkpoint"""

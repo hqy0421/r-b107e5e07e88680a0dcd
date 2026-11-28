@@ -63,15 +63,29 @@ class IterativeObjectiveFunc:
         checkpoint = Checkpoint(
             DirFileSystem(path=trial.trial_id, fs=checkpoint_basedir_fs)
         )
+        judge.register_trial(trial)
         if not judge.can_accept(trial):
             return
         self._current_trial = trial
         self.initialize()
         try:
             if len(checkpoint) > 0:
-                with checkpoint.latest.open("__RUNG__", "r") as f:
-                    self._rung = int(f.read()) + 1
-                self.load_checkpoint(checkpoint.latest)
+                latest_judged = judge.get_latest_judged_rung(trial)
+                if latest_judged < 0:
+                    # judge has no committed decision (or does not support
+                    # resume): fall back to the latest training snapshot
+                    load_folder = checkpoint.latest
+                    with load_folder.open("__RUNG__", "r") as f:
+                        self._rung = int(f.read()) + 1
+                else:
+                    # only rungs with training snapshot, report and promotion
+                    # decision all committed can be skipped; a rung without a
+                    # committed decision is recomputed from its snapshot
+                    skipped = min(latest_judged, checkpoint.latest_rung)
+                    load_folder = checkpoint.get_by_rung(skipped)
+                    assert load_folder is not None
+                    self._rung = skipped + 1
+                self.load_checkpoint(load_folder)
             budget = judge.get_budget(trial, self.rung)
             while budget > 0:
                 report = self.run_single_rung(budget)

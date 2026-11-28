@@ -1,5 +1,9 @@
 # Release Notes
 
+## Unreleased
+
+-  `optimize_by_continuous_asha` and `suggest_by_continuous_asha` support resuming a crashed experiment with the stable `name` and `resume=True`. The ASHA judge state (rung heaps, reports and promotion decisions) is persisted atomically next to the training checkpoints. On resume only rungs with checkpoint, report and decision all committed are skipped; partially committed rungs are recomputed. Eliminated trials are not retrained, no rung budget is granted twice, and resumes with a mismatched plan or trial identity are rejected without touching the old artifacts.
+
 ## 0.1.7
 
 -  Remove dependency on package `fs`

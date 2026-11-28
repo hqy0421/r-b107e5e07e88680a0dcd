@@ -199,6 +199,8 @@ def suggest_by_continuous_asha(
     plan: List[Tuple[float, int]],
     train_df: Any = None,
     temp_path: str = "",
+    name: str = "",
+    resume: bool = False,
     partition_keys: Optional[List[str]] = None,
     top_n: int = 1,
     monitor: Any = None,
@@ -225,6 +227,8 @@ def suggest_by_continuous_asha(
         dataset=dataset,
         plan=plan,
         checkpoint_path=temp_path,
+        name=name,
+        resume=resume,
         monitor=monitor,
     )
     study.result(top_n).yield_dataframe_as("result")
